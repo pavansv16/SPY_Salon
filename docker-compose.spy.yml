@@ -1,0 +1,62 @@
+# SPY Salon - its own compose file, its own network (spy-net).
+# Nothing here is published to the host. Only the shared nginx (proxy/) is public.
+# Run from the spy repo root:  docker compose -f docker-compose.spy.yml up -d --build
+name: spy
+
+services:
+  spy-mongo:
+    image: mongo:7
+    container_name: spy-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: spy_salon
+    volumes:
+      - spy-mongo-data:/data/db
+    networks:
+      - spy-net
+
+  spy-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: spy-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: "5000"
+      NODE_ENV: production
+      # Local mongo in this app's own network - overrides any Atlas URI in .env
+      MONGO_URI: mongodb://spy-mongo:27017/spy_salon
+    volumes:
+      # Uploaded files survive container rebuilds
+      - spy-uploads:/app/uploads
+    expose:
+      - "5000"
+    depends_on:
+      - spy-mongo
+    networks:
+      - spy-net
+
+  spy-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_BACKEND_URL: ${NEXT_PUBLIC_BACKEND_URL:-/api}
+    container_name: spy-frontend
+    restart: unless-stopped
+    expose:
+      - "3000"
+    depends_on:
+      - spy-backend
+    networks:
+      - spy-net
+
+volumes:
+  spy-mongo-data:
+  spy-uploads:
+
+networks:
+  spy-net:
+    name: spy-net
