@@ -35,7 +35,11 @@ export function getCleanOrigin(): string {
       if (port === '3000' || port === '3001') {
         return `${protocol}//${hostname}:5000`;
       }
-      return `${protocol}//${hostname}:5000`;
+      // Any other port on a non-localhost host means we are behind the shared
+      // Nginx reverse proxy (e.g. EC2 public IP on port 3002). Port 5000 is
+      // NOT exposed, so use the browser's own origin and let Nginx route
+      // /api, /uploads and /socket.io to the backend.
+      return window.location.origin;
     }
   }
 
